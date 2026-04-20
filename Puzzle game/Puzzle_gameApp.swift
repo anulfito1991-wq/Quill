@@ -1,17 +1,13 @@
-//
-//  Puzzle_gameApp.swift
-//  Puzzle game
-//
-//  Created by Anulfito on 4/19/26.
-//
-
 import SwiftUI
+import SwiftData
 
 @main
 struct Puzzle_gameApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .tint(Brand.accent)
         }
+        .modelContainer(for: PlayerStats.self)
     }
 }
