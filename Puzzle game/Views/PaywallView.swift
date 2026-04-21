@@ -115,9 +115,66 @@ struct PaywallView: View {
                     .onTapGesture { selectedID = weekly.id }
             }
             if store.weekly == nil && store.annual == nil {
-                loadingOrError
+                if DemoMode.desiredState == .paywall {
+                    demoPlanCards
+                } else {
+                    loadingOrError
+                }
             }
         }
+    }
+
+    /// Screenshot-friendly fallback when StoreKit products aren't loaded.
+    private var demoPlanCards: some View {
+        VStack(spacing: 12) {
+            mockPlanCard(title: "Annual",
+                         priceLine: "3-day free trial, then $19.99/year",
+                         price: "$19.99",
+                         badge: "Save 87%",
+                         isSelected: true)
+            mockPlanCard(title: "Weekly",
+                         priceLine: "3-day free trial, then $2.99/week",
+                         price: "$2.99",
+                         badge: nil,
+                         isSelected: false)
+        }
+    }
+
+    private func mockPlanCard(title: String, priceLine: String, price: String, badge: String?, isSelected: Bool) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            ZStack {
+                Circle()
+                    .stroke(isSelected ? Brand.accent : Brand.muted.opacity(0.5), lineWidth: 2)
+                    .frame(width: 22, height: 22)
+                if isSelected {
+                    Circle().fill(Brand.accent).frame(width: 12, height: 12)
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text(title).font(.headline).foregroundStyle(Brand.ink)
+                    if let badge {
+                        Text(badge)
+                            .font(.caption2.bold())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Brand.accent, in: Capsule())
+                    }
+                }
+                Text(priceLine).font(.footnote).foregroundStyle(Brand.muted)
+            }
+            Spacer()
+            Text(price).font(.headline.monospacedDigit()).foregroundStyle(Brand.ink)
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 14)
+                .fill(Brand.elevatedSurface)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(isSelected ? Brand.accent : Color.clear, lineWidth: 2)
+                )
+        )
     }
 
     private func planCard(product: Product, title: String, badge: String?, isSelected: Bool) -> some View {
@@ -211,11 +268,11 @@ struct PaywallView: View {
                 .frame(height: 52)
                 .foregroundStyle(.white)
                 .background(
-                    (selectedProduct == nil ? Brand.muted : Brand.accent),
+                    ((selectedProduct == nil && DemoMode.desiredState != .paywall) ? Brand.muted : Brand.accent),
                     in: RoundedRectangle(cornerRadius: 14)
                 )
             }
-            .disabled(selectedProduct == nil || store.purchaseInFlight != nil)
+            .disabled((selectedProduct == nil && DemoMode.desiredState != .paywall) || store.purchaseInFlight != nil)
 
             Button("Restore purchases") {
                 Task { await store.restore() }
@@ -226,6 +283,9 @@ struct PaywallView: View {
     }
 
     private var ctaTitle: String {
+        if DemoMode.desiredState == .paywall && selectedProduct == nil {
+            return "Start free trial"
+        }
         guard let product = selectedProduct else { return "Choose a plan" }
         if let intro = product.subscription?.introductoryOffer, intro.paymentMode == .freeTrial {
             return "Start free trial"

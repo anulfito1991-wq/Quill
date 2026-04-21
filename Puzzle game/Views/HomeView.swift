@@ -10,7 +10,24 @@ struct HomeView: View {
     @State private var isOpeningDaily = false
     @State private var didBootstrap = false
 
+    var demoState: DemoMode.State? = nil
+
     private var primaryStats: PlayerStats? { stats.first }
+
+    private func applyDemoState() {
+        guard let demoState else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            switch demoState {
+            case .home:
+                break
+            case .game:
+                isOpeningDaily = false
+                activePack = WordPacks.animals
+            case .paywall:
+                showPaywall = true
+            }
+        }
+    }
 
     private var todayDailyKey: Int {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: .now)
@@ -54,6 +71,7 @@ struct HomeView: View {
                     modelContext.insert(PlayerStats())
                     try? modelContext.save()
                 }
+                applyDemoState()
             }
         }
     }
