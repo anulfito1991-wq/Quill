@@ -12,15 +12,28 @@ final class GameViewModel {
     var selection: [GridPosition] = []
     var lastAcceptedWord: String?
 
+    static let wordsPerPuzzle = 10
+    let seed: UInt64?
+
     init(pack: WordPack, gridSize: Int = 10, seed: UInt64? = nil) {
         self.pack = pack
-        let words = Array(pack.words.prefix(8))
+        self.seed = seed
+        let words = Self.sampleWords(from: pack, seed: seed)
         self.puzzle = PuzzleGenerator.generate(
             words: words,
             size: gridSize,
             theme: pack.name,
             seed: seed
         )
+    }
+
+    private static func sampleWords(from pack: WordPack, seed: UInt64?) -> [String] {
+        let target = min(wordsPerPuzzle, pack.words.count)
+        if let seed {
+            var rng: any RandomNumberGenerator = SeededGenerator(seed: seed)
+            return Array(pack.words.shuffled(using: &rng).prefix(target))
+        }
+        return Array(pack.words.shuffled().prefix(target))
     }
 
     var wordsRemaining: [PlacedWord] {
@@ -85,8 +98,10 @@ final class GameViewModel {
         selection = []
     }
 
-    func restart(seed: UInt64? = nil) {
-        let words = Array(pack.words.prefix(8))
+    /// Generate a new puzzle. Daily puzzles (seeded) replay the same grid, so restart returns the same puzzle.
+    /// Non-daily packs reshuffle the word pool each restart for variety.
+    func restart() {
+        let words = Self.sampleWords(from: pack, seed: seed)
         puzzle = PuzzleGenerator.generate(
             words: words,
             size: puzzle.size,

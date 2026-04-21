@@ -3,6 +3,7 @@ import SwiftData
 
 struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(QuillStore.self) private var store
     @Query private var stats: [PlayerStats]
     @State private var activePack: WordPack?
     @State private var showPaywall = false
@@ -43,7 +44,8 @@ struct HomeView: View {
                 }
             }
             .sheet(isPresented: $showPaywall) {
-                PaywallPlaceholder()
+                PaywallView()
+                    .environment(store)
             }
             .onAppear {
                 guard !didBootstrap else { return }
@@ -136,14 +138,14 @@ struct HomeView: View {
         return LazyVGrid(columns: columns, spacing: 12) {
             ForEach(WordPacks.all) { pack in
                 Button {
-                    if pack.isLocked {
+                    if pack.isLocked && !store.plusIsActive {
                         showPaywall = true
                     } else {
                         isOpeningDaily = false
                         activePack = pack
                     }
                 } label: {
-                    PackCard(pack: pack)
+                    PackCard(pack: pack, effectivelyLocked: pack.isLocked && !store.plusIsActive)
                 }
                 .buttonStyle(.plain)
             }
@@ -153,6 +155,7 @@ struct HomeView: View {
 
 private struct PackCard: View {
     let pack: WordPack
+    let effectivelyLocked: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -161,7 +164,7 @@ private struct PackCard: View {
                     .font(.title2)
                     .foregroundStyle(Brand.accent)
                 Spacer()
-                if pack.isLocked {
+                if effectivelyLocked {
                     Image(systemName: "lock.fill")
                         .foregroundStyle(Brand.muted)
                         .font(.footnote)
@@ -178,7 +181,7 @@ private struct PackCard: View {
         .padding(16)
         .background(Brand.elevatedSurface, in: RoundedRectangle(cornerRadius: 16))
         .overlay {
-            if pack.isLocked {
+            if effectivelyLocked {
                 RoundedRectangle(cornerRadius: 16)
                     .fill(.black.opacity(0.04))
             }
@@ -186,34 +189,3 @@ private struct PackCard: View {
     }
 }
 
-private struct PaywallPlaceholder: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 48))
-                .foregroundStyle(Brand.accent)
-            Text("Unlock all packs")
-                .font(.title2.bold())
-                .foregroundStyle(Brand.ink)
-            VStack(alignment: .leading, spacing: 10) {
-                Label("All themed packs", systemImage: "checkmark")
-                Label("Unlimited hints", systemImage: "checkmark")
-                Label("Ad-free", systemImage: "checkmark")
-            }
-            .foregroundStyle(Brand.ink)
-            Text("Subscription coming soon. 3-day free trial, then weekly or annual.")
-                .font(.footnote)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Brand.muted)
-                .padding(.horizontal)
-            Button("Close") { dismiss() }
-                .buttonStyle(.borderedProminent)
-                .padding(.top)
-        }
-        .padding(32)
-        .presentationDetents([.medium])
-        .presentationBackground(Brand.pageBackground)
-    }
-}

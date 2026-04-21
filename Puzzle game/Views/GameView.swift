@@ -5,19 +5,33 @@ struct GameView: View {
     @State private var model: GameViewModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(QuillStore.self) private var store
     @Query private var stats: [PlayerStats]
     @State private var hasRecordedCompletion = false
+    @State private var showPaywall = false
 
     let isDaily: Bool
     let dailyKey: Int
 
     init(pack: WordPack, isDaily: Bool = false, dailyKey: Int = 0) {
-        _model = State(initialValue: GameViewModel(pack: pack))
+        // Seed the daily puzzle from the date so everyone sees the same one.
+        let seed: UInt64? = isDaily && dailyKey != 0 ? UInt64(dailyKey) : nil
+        _model = State(initialValue: GameViewModel(pack: pack, seed: seed))
         self.isDaily = isDaily
         self.dailyKey = dailyKey
     }
 
     private var primaryStats: PlayerStats? { stats.first }
+
+    private var hintsRemainingDisplay: String {
+        if store.plusIsActive { return "∞" }
+        return "\(primaryStats?.hintsRemainingToday ?? PlayerStats.freeHintsPerDay)"
+    }
+
+    private var hintsAvailable: Bool {
+        if store.plusIsActive { return !model.isComplete }
+        return (primaryStats?.hintsRemainingToday ?? 0) > 0 && !model.isComplete
+    }
 
     var body: some View {
         ZStack {
@@ -49,10 +63,10 @@ struct GameView: View {
                 Button {
                     useHint()
                 } label: {
-                    Label("\(primaryStats?.hintsRemainingToday ?? PlayerStats.freeHintsPerDay)", systemImage: "lightbulb.fill")
+                    Label(hintsRemainingDisplay, systemImage: "lightbulb.fill")
                         .labelStyle(.titleAndIcon)
                 }
-                .disabled((primaryStats?.hintsRemainingToday ?? 0) == 0 || model.isComplete)
+                .disabled(!hintsAvailable)
             }
         }
         .onChange(of: model.isComplete) { _, complete in
@@ -65,6 +79,9 @@ struct GameView: View {
             }()
             target.recordCompletion(isDaily: isDaily, dailyKey: dailyKey)
             try? modelContext.save()
+        }
+        .sheet(isPresented: $showPaywall) {
+            PaywallView().environment(store)
         }
         .overlay {
             if model.isComplete {
@@ -84,7 +101,16 @@ struct GameView: View {
     }
 
     private func useHint() {
-        guard let target = primaryStats, target.consumeHint() else { return }
+        if store.plusIsActive {
+            model.revealHint()
+            return
+        }
+        guard let target = primaryStats else { return }
+        if target.hintsRemainingToday == 0 {
+            showPaywall = true
+            return
+        }
+        guard target.consumeHint() else { return }
         model.revealHint()
         try? modelContext.save()
     }
